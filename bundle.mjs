@@ -34,6 +34,7 @@ await build({
     npmRebuild: false,
     files: [
       'electron.mjs',
+      'office.mjs',
       'app.mjs',
       'core.mjs',
       'desktop.mjs',

@@ -4,7 +4,7 @@ import path from 'node:path'
 const L = process.env.LOCALAPPDATA
 const ps = (s) => spawnSync('powershell.exe', ['-NoProfile', '-Command', s], { encoding: 'utf8' })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const procs = () => console.log(ps("Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" | Select-Object ProcessId,ParentProcessId,ExecutablePath,@{n='c';e={$_.CommandLine.Substring(0,[Math]::Min(150,$_.CommandLine.Length))}} | Format-Table -Wrap -AutoSize | Out-String -Width 260; Get-Process claude -EA 0 | ? MainWindowHandle | select Id,MainWindowTitle | ft").stdout)
+const procs = () => console.log(ps("Get-CimInstance Win32_Process -Filter \"Name='claude.exe'\" | Select-Object ProcessId,ParentProcessId,ExecutablePath,@{n='c';e={$_.CommandLine.Substring(0,[Math]::Min(150,$_.CommandLine.Length))}} | ? c -notmatch '--type=' | Format-Table -Wrap -AutoSize | Out-String -Width 260").stdout)
 const show = (label) => {
   console.log('==', label)
   const roots = [path.join(L, 'Claude'), path.join(L, 'Claude-3p'), path.join(process.env.APPDATA, 'Claude'), path.join(process.env.APPDATA, 'Claude-3p')]
@@ -30,16 +30,18 @@ const { listen, json } = await import('./core.mjs')
 const hits = []
 const fake = await listen(async (req, res) => { hits.push(req.method + ' ' + req.url); req.resume(); json(res, 200, { data: [{ id: 'test-model' }] }) })
 const c = { endpoint: fake.url + '/v1', key: '', model: 'test-model' }
+const cliDir = path.join(process.env.TEMP, 'cli'); fs.mkdirSync(cliDir, { recursive: true }); fs.copyFileSync(process.execPath, path.join(cliDir, 'claude.exe'))
+const cli = spawn(path.join(cliDir, 'claude.exe'), ['-e', 'setTimeout(()=>{},9e5)'], { stdio: 'ignore' }); let cliDead = false; cli.on('exit', () => (cliDead = true))
 console.log('exe', appExecutable('claude-desktop'))
 const exe = appExecutable('claude-desktop')
 spawn(exe.startsWith('shell:') ? 'explorer.exe' : exe, exe.startsWith('shell:') ? [exe] : [], { detached: true, stdio: 'ignore' }).unref()
-await wait(25000); procs(); show('Claude running normally')
+await wait(15000); show('Claude running normally')
 for (const on of [true, false]) {
   const t = Date.now()
   try {
     let r = await toggle('claude-desktop', on, c, false); if (r.confirm) r = await toggle('claude-desktop', on, c, true)
     console.log('SWITCH', on, 'OK', JSON.stringify(r.switches?.['claude-desktop']), Date.now() - t, 'ms')
   } catch (e) { console.log('SWITCH', on, 'FAILED:', e.message, Date.now() - t, 'ms') }
-  await wait(25000); procs(); show('after switch ' + on); console.log('gateway hits', hits.splice(0))
+  await wait(20000); procs(); show('after switch ' + on); console.log('gateway hits', hits.splice(0))
 }
-logs(); process.exit(0)
+console.log('Claude Code stand-in survived:', !cliDead); logs(); cli.kill(); process.exit(0)

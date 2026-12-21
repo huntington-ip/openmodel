@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [exe, msix]
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -16,9 +20,13 @@ jobs:
       - name: Install Claude
         shell: pwsh
         run: |
-          winget install --id Anthropic.Claude -e --accept-source-agreements --accept-package-agreements --silent --disable-interactivity
+          $ProgressPreference = 'SilentlyContinue'
+          $u = 'https://downloads.claude.ai/releases/win32/x64/19.39161.4/Claude-bdcc341237f0c18e7a65968e2f60a781969860d6.${{ matrix.kind }}'
+          $f = "$env:RUNNER_TEMP\ClaudeSetup.${{ matrix.kind }}"
+          Invoke-WebRequest $u -OutFile $f
+          if ('${{ matrix.kind }}' -eq 'msix') { powershell.exe -NoProfile -Command "Add-AppxPackage -Path '$f'" } else { Start-Process $f '--silent' -Wait }
           Start-Sleep 5
-          Get-AppxPackage *Claude* | Select-Object Name,Version,PackageFamilyName,InstallLocation | Format-List
+          powershell.exe -NoProfile -Command "Get-AppxPackage *Claude* | Select-Object Version,PackageFamilyName,InstallLocation | Format-List"
           Get-StartApps | Where-Object Name -like '*Claude*' | Format-Table -AutoSize
           Get-ChildItem $env:LOCALAPPDATA -Filter '*laude*' | Select-Object Name
       - name: Probe

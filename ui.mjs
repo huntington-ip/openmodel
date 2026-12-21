@@ -146,12 +146,12 @@ function switches(data){
     try{
      let result=await api('switch',params)
      if(result.confirm){
-       if(!confirm('Restart '+result.confirm+' to switch models? Save any open work first.'))return
+       if(!confirm('Restart '+result.confirm+' to switch models? Anything it is running will stop. Save any open work first.'))return
        result=await api('switch',{...params,restart:true})
      }
      switches(result.switches)
      state(title+(s.on?' restored.':' connected.')+(name==='claude-code'?' Start a new Claude Code session.':''))
-    }catch(e){state(e.message,true)}finally{btn.disabled=false}
+    }catch(e){state(e.message,true);$('status').scrollIntoView({block:'center'})}finally{btn.disabled=false}
   }
   $('switches').append(el)
  }

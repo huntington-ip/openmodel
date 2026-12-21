@@ -1,0 +1,26 @@
+name: Windows probe
+on:
+  push:
+    branches: [claude/windows-claude-desktop]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Claude
+        shell: pwsh
+        run: |
+          winget install --id Anthropic.Claude -e --accept-source-agreements --accept-package-agreements --silent --disable-interactivity
+          Start-Sleep 5
+          Get-AppxPackage *Claude* | Select-Object Name,Version,PackageFamilyName,InstallLocation | Format-List
+          Get-StartApps | Where-Object Name -like '*Claude*' | Format-Table -AutoSize
+          Get-ChildItem $env:LOCALAPPDATA -Filter '*laude*' | Select-Object Name
+      - name: Probe
+        shell: pwsh
+        run: node probe.mjs

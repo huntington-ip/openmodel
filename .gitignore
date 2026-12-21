@@ -1,0 +1,7 @@
+.impeccable/
+node_modules/
+dist/
+*.log
+.env*
+.DS_Store
+config.json

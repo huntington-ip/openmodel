@@ -1,0 +1,15 @@
+{
+  "name": "openmodel-launcher",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "openmodel": "./openmodel.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "private": true
+}

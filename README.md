@@ -79,7 +79,7 @@ Any advertised ID can be selected. Coding agents need an instruction-following l
 
 ## Local files and network
 
-The control window binds to loopback. Your coding agent can send prompts, project information and tool results to the selected server. Use trusted endpoints and HTTPS outside a trusted local network. Your key is saved in a local JSON file in plaintext with user-only file permissions on Unix. Keep this directory private and out of source control.
+The control window binds to loopback. Your coding agent can send prompts, project information and tool results to the selected server. Use trusted endpoints and HTTPS outside a trusted local network. HTTPS uses the certificates your computer trusts. The Huntington office certificate is built in and applies only to huntingtonip.internal hosts. Your key is saved in a local JSON file in plaintext with user-only file permissions on Unix. Keep this directory private and out of source control.
 
 - macOS and Linux use ~/.config/openmodel, or XDG_CONFIG_HOME/openmodel.
 - Windows uses %APPDATA%\\openmodel.

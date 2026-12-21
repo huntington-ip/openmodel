@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { adapt } from './translate.mjs'
+import { isOffice, officeFetch } from './office.mjs'
 
 // Trust the computer's own certificate store (macOS Keychain, Windows store) as well as Node's bundled list,
 // so HTTPS endpoints signed by a private CA the machine already trusts (an office CA) work like they do in a browser.
@@ -89,7 +90,8 @@ export async function upstream(c, route, body, signal) {
   if (c.key) headers.authorization = 'Bearer ' + c.key
   if (route.startsWith('messages')) headers['anthropic-version'] = '2023-06-01'
   try {
-    return await fetch(c.endpoint + '/' + route, {
+    const url = c.endpoint + '/' + route
+    return await (isOffice(url) ? officeFetch : fetch)(url, {
       method: body ? 'POST' : 'GET',
       headers,
       body: body ? JSON.stringify(body) : undefined,
@@ -97,7 +99,7 @@ export async function upstream(c, route, body, signal) {
       signal: signal || AbortSignal.timeout(body ? 300000 : 12000),
     })
   } catch (e) {
-    const code = e.cause?.code || e.message
+    const code = e.cause?.code || e.code || e.message
     if (certErrors.has(code))
       throw Error(
         'Cannot reach ' + c.endpoint + ': its HTTPS certificate is not trusted on this computer (' + code +

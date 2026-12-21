@@ -177,3 +177,20 @@ test('ChatGPT can insert new root settings and remove comments during startup', 
   assert.match(after, /plugins.example/)
   assert.doesNotMatch(after, /openmodel_desktop|Bearer/)
 })
+
+test('the built-in office certificate applies only to office HTTPS hosts', async () => {
+  const { isOffice, officeCA } = await import('./office.mjs')
+  const { X509Certificate } = await import('node:crypto')
+  assert.equal(isOffice('https://ai.huntingtonip.internal/v1'), true)
+  for (const url of [
+    'http://ai.huntingtonip.internal/v1',
+    'https://example.org/v1',
+    'https://evilhuntingtonip.internal/v1',
+    'https://huntingtonip.internal.example.org/v1',
+  ])
+    assert.equal(isOffice(url), false, url)
+  assert.equal(
+    new X509Certificate(officeCA).fingerprint256.replaceAll(':', ''),
+    '36ED67BBACC01D0C6D929D3741C4411DD1D54FE9A48AAA54408E9C0CC11C24D4',
+  )
+})

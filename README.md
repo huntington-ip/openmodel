@@ -24,7 +24,7 @@ irm https://raw.githubusercontent.com/huntington-ip/openmodel/main/install.ps1 |
 
 ### Manual installation
 
-Download the [desktop preview](https://github.com/huntington-ip/openmodel/releases/tag/v0.2.1) matching your processor (arm64 or x64). It includes the OpenModel CLI. The Mac app is ad-hoc signed and has no Apple notarization. Windows and Linux packages are unsigned.
+Download the [desktop preview](https://github.com/huntington-ip/openmodel/releases/tag/v0.2.2) matching your processor (arm64 or x64). It includes the OpenModel CLI. The Mac app is ad-hoc signed and has no Apple notarization. Windows and Linux packages are unsigned.
 
 - On macOS, open the DMG and drag OpenModel into Applications.
 - On Windows, run the EXE installer.

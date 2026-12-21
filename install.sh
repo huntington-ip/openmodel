@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 (
 set -euo pipefail
-version=0.2.1
+version=0.2.2
 case "$(uname -m)" in
   arm64|aarch64) arch=arm64 ;;
   x86_64) arch=x64 ;;
@@ -34,10 +34,10 @@ cleanup() {
 trap cleanup EXIT
 cd "$tmp"
 case "$file" in
-  OpenModel-0.2.1-mac-arm64.dmg) expected=96795e5e3e25b3778cd0c8e679d9d3418a072e3ae4fc1de5f5efdef4d50815ac ;;
-  OpenModel-0.2.1-mac-x64.dmg) expected=96055ef91cdfbab78ac59dd910353edd90a19d8acd0e9e9be4ac6e393dcc5859 ;;
-  OpenModel-0.2.1-linux-arm64.AppImage) expected=1e71276f9bd66686df41ae35f6ee44e26697da114436cb33fc5eaeaa0c327cfc ;;
-  OpenModel-0.2.1-linux-x86_64.AppImage) expected=50ef00e0dd81fcd636ad94b774421d9ba54b33a3e95fcf5519c94f80cea5a491 ;;
+  OpenModel-0.2.2-mac-arm64.dmg) expected=640e3e82d556c801c794a895ac88372b1ebd9f50aa50700a2ff2fe47da6bf2de ;;
+  OpenModel-0.2.2-mac-x64.dmg) expected=f868dddce170e6472e4bd17b79aa8fa1866955ca8c2f1de61e98c14700efd3bc ;;
+  OpenModel-0.2.2-linux-arm64.AppImage) expected=a3e8b79d557f7b07c8d5a8c45d87abd6cabb1739a91d920402122552c9dc8531 ;;
+  OpenModel-0.2.2-linux-x86_64.AppImage) expected=6edb350a321084cc1583b3c72847a5dc5606ce363ba7c77c9f8f286af89e66f1 ;;
   *) echo "Unknown package $file" >&2; exit 1 ;;
 esac
 curl -qfsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$file" \

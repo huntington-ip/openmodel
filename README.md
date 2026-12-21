@@ -6,6 +6,24 @@ Launch Codex, Claude Code and OpenCode against an OpenAI-compatible model endpoi
 
 Install the agents you want to use. OpenModel detects their executables on your PATH. On Windows, npm-installed agents also need Node on PATH.
 
+### Install with one command
+
+Sign in to the GitHub CLI with `gh auth login` using an account with repository access. These commands run the versioned installer for your platform and check the package against the release SHA-256 checksums.
+
+**macOS or Linux**
+
+```sh
+gh release download v0.2.0 -R huntington-ip/openmodel -p install.sh -O - | bash
+```
+
+**Windows PowerShell**
+
+```powershell
+gh release download v0.2.0 -R huntington-ip/openmodel -p install.ps1 -O - | Out-String | Invoke-Expression
+```
+
+### Manual installation
+
 Download the [desktop preview](https://github.com/huntington-ip/openmodel/releases/tag/v0.2.0) matching your processor (arm64 or x64). It includes the OpenModel CLI. The Mac app is ad-hoc signed and has no Apple notarization. Windows and Linux packages are unsigned.
 
 - On macOS, open the DMG and drag OpenModel into Applications.

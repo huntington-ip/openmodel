@@ -1,6 +1,6 @@
 {
   "name": "openmodel-launcher",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
     "openmodel": "./openmodel.mjs"
@@ -9,7 +9,17 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "desktop": "electron .",
+    "bundle": "node bundle.mjs"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "productName": "OpenModel",
+  "description": "Connect coding agents to your model endpoint",
+  "author": "Huntington IP",
+  "main": "electron.mjs"
 }

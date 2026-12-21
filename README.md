@@ -6,8 +6,15 @@ Launch Codex, Claude Code and OpenCode against an OpenAI-compatible model endpoi
 
 Install the agents you want to use. OpenModel detects their executables on your PATH. On Windows, npm-installed agents also need Node on PATH.
 
-- With the standalone build, extract the archive and open OpenModel.app on macOS, openmodel.exe on Windows or run ./openmodel on Linux. These builds are unsigned or ad-hoc signed.
-- From source, install Node.js 22 or newer, clone this repository, and run `npm link` from its root. Alternatively run `node openmodel.mjs` directly. There are no runtime package dependencies.
+Download the [desktop preview](https://github.com/huntington-ip/openmodel/releases/tag/v0.2.0) matching your processor (arm64 or x64). It includes the OpenModel CLI. The Mac app is ad-hoc signed and has no Apple notarization. Windows and Linux packages are unsigned.
+
+- On macOS, open the DMG and drag OpenModel into Applications.
+- On Windows, run the EXE installer.
+- On Linux, make the AppImage executable with `chmod +x OpenModel-*.AppImage` and run it.
+
+Open the app and select a working folder with Ctrl+O or Command+O. Minimize the window to keep switches active. Quitting prompts you to restore active overrides.
+
+For the CLI from source, install Node.js 22 or newer, clone this repository, and run `npm link` from its root. Alternatively run `node openmodel.mjs` directly. There are no runtime package dependencies.
 
 Run `openmodel` in the project folder to open the controls in your browser. Enter the API base URL and any required bearer key. Click **Refresh**, select a model and use **Test model** to send a short request. **Save & apply** remembers the choice and reroutes enabled switches. Launch buttons save first and start a terminal.
 
@@ -64,7 +71,9 @@ The control window binds to loopback. Your coding agent can send prompts, projec
 
 Run `node --test` to exercise the gateway, selection, fallback, browser origin checks and isolated app configuration changes. The tests use temporary directories and a local HTTP fixture.
 
-Build standalone archives with Bun 1.5, Bash and zip. Use macOS to sign the Mac app locally.
+For desktop development run `npm ci --ignore-scripts`, `node node_modules/electron/install.js` and `npm run desktop`. With Bun 1.5 on PATH, run `npm run bundle` to package the current platform. The Desktop packages workflow builds both architectures on each OS.
+
+Build standalone browser launcher archives with Bun 1.5, Bash and zip. Use macOS to sign the Mac app locally.
 
 ```sh
 ./build.sh darwin-arm64 darwin-x64 linux-x64 linux-arm64 windows-x64 windows-arm64

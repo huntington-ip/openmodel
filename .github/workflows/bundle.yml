@@ -1,0 +1,39 @@
+name: Desktop packages
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [win32, linux, darwin]
+        arch: [x64, arm64]
+        include:
+          - target: win32
+            runner: windows-latest
+          - target: linux
+            runner: ubuntu-latest
+          - target: darwin
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test
+      - run: npm run bundle -- ${{ matrix.target }} ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenModel-${{ matrix.target }}-${{ matrix.arch }}
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/app-*/*.dmg
+            dist/app-*/*.AppImage
+            dist/app-*/*.exe

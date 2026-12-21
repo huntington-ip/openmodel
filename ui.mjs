@@ -19,7 +19,7 @@ label,.label{font-size:15px;font-weight:500;margin:19px 0 6px}.row input,.row se
 .agent,.switch{border-bottom:1px solid #d3d1d3;min-height:60px;padding:9px 0}.agent b,.switch b{font-size:19px;display:block;letter-spacing:-.025em;font-weight:500}.agent code{color:#57555b;font-size:12px;letter-spacing:0}.agent button{display:flex;align-items:center;gap:14px;padding:7px 10px}
 small{font-size:13px;color:#5a5860;font-weight:400}.bar select{width:auto;max-width:51%;font-size:14px;padding:7px}
 #status{font-size:15px;min-height:21px;margin:14px 0;overflow-wrap:anywhere}#status.bad{color:#a01b39}
-footer{border-top:1px solid #aaa8ac;padding:14px 0;margin-top:24px;color:#57555b;font-size:13px;align-items:baseline}#folder{overflow-wrap:anywhere}svg{flex-shrink:0}
+[hidden]{display:none!important}#folder{flex:1;text-align:right}#choose{font-size:14px;border:1px solid #bdbdc3}footer{border-top:1px solid #aaa8ac;padding:14px 0;margin-top:24px;color:#57555b;font-size:13px;align-items:baseline}#folder{overflow-wrap:anywhere}svg{flex-shrink:0}
 #manual{margin-top:8px}#agents{margin:10px 0 24px}.note{font-size:14px;line-height:1.42;color:#585660;margin:9px 0 0}.switch{min-height:51px}
 .switch button{padding:0;background:#dbdadd;border:0;border-radius:18px;width:46px;height:26px;position:relative;flex-shrink:0}
 .switch button:before{content:"";position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .18s ease-out}
@@ -54,7 +54,7 @@ footer{border-top:1px solid #aaa8ac;padding:14px 0;margin-top:24px;color:#57555b
 <div id="switches"></div>
 <p class="note">On uses the selected model. Off restores your usual settings. Keep OpenModel running while overrides are on.</p>
 </section></div>
-<footer><span>Working folder</span><code id="folder"></code></footer>
+<footer><span>Working folder</span><code id="folder"></code><button id="choose" class="flat" hidden>Change folder</button></footer>
 </main><script nonce="NONCE">
 function sky(){
  const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
@@ -167,6 +167,7 @@ async function init(endpoint){
  $('saved').value=data.profiles.includes(data.endpoint)?data.endpoint:''
  switches(data.switches)
  $('folder').textContent=data.folder
+ $('choose').hidden=!data.canPickFolder
  $('agents').replaceChildren()
  for(const [n,l] of Object.entries({codex:'Codex',claude:'Claude Code',opencode:'OpenCode'}))agent(n,l,data.clients.includes(n))
  options(data.model?[data.model]:[],data.model)
@@ -186,6 +187,9 @@ async function action(name,button,client){
 }
 $('model').onchange=()=>{$('manual').hidden=!!$('model').value;state('')}
 $('refresh').onclick=refresh
+$('choose').onclick=async()=>{
+ try{$('folder').textContent=(await api('folder')).folder}catch(e){state(e.message,true)}
+}
 $('endpoint').oninput=()=>{version++;$('key').value='';$('keyState').textContent='Optional';$('key').placeholder='Enter a key if required';options([],'');$('saved').value='';state('')}
 $('saved').onchange=()=>{if($('saved').value)init($('saved').value).catch(e=>state(e.message,true));else{$('endpoint').value='';$('endpoint').oninput();$('endpoint').focus()}}
 for(const name of ['save','test'])$(name).onclick=()=>action(name,$(name))

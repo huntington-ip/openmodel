@@ -21,9 +21,9 @@ import {
 } from './core.mjs'
 import { ui } from './ui.mjs'
 
-function run(program, args) {
+function run(program, args, cwd) {
   return new Promise((resolve, reject) => {
-    const p = spawn(program, args, { stdio: 'ignore', detached: true })
+    const p = spawn(program, args, { cwd, stdio: 'ignore', detached: true })
     p.once('error', reject)
     p.once('spawn', () => {
       p.unref()
@@ -33,23 +33,20 @@ function run(program, args) {
 }
 const mac = process.platform === 'darwin'
 const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'"
-async function terminal(name) {
+async function terminal(name, cli, cwd) {
   if (!binary(name)) throw Error('Install the agent before launching it.')
   const compiled =
     typeof Bun !== 'undefined' &&
     (/\$bunfs/i.test(import.meta.url) || !process.argv[1]?.endsWith('.mjs'))
-  const parts = [
-    process.execPath,
-    ...(compiled ? [] : [fs.realpathSync(process.argv[1])]),
-    'launch',
-    name,
-  ]
+  const parts = cli
+    ? [...cli, 'launch', name]
+    : [process.execPath, ...(compiled ? [] : [fs.realpathSync(process.argv[1])]), 'launch', name]
   if (mac) {
     const script = path.join(dir, 'Launch-' + token() + '.command')
     fs.writeFileSync(
       script,
       '#!/bin/sh\nrm -f "$0"\ncd ' +
-        quote(process.cwd()) +
+        quote(cwd) +
         ' || exit 1\nexec ' +
         parts.map(quote).join(' ') +
         '\n',
@@ -60,13 +57,17 @@ async function terminal(name) {
   if (win) {
     const cmd = '& ' + parts.map((s) => "'" + s.replaceAll("'", "''") + "'").join(' ')
     const encoded = Buffer.from(cmd, 'utf16le').toString('base64')
-    return run('powershell.exe', [
-      '-NoProfile',
-      '-Command',
-      "Start-Process powershell.exe -ArgumentList '-NoProfile -NoExit -EncodedCommand " +
-        encoded +
-        "'",
-    ])
+    return run(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-Command',
+        "Start-Process powershell.exe -ArgumentList '-NoProfile -NoExit -EncodedCommand " +
+          encoded +
+          "'",
+      ],
+      cwd,
+    )
   }
   for (const [term, opt] of [
     ['x-terminal-emulator', '-e'],
@@ -75,17 +76,20 @@ async function terminal(name) {
     ['xterm', '-e'],
   ]) {
     try {
-      await run(term, [opt, ...parts])
+      await run(term, [opt, ...parts], cwd)
       return
     } catch {}
   }
   throw Error('No terminal found. Run openmodel launch ' + name + ' in your shell.')
 }
-export async function start(open = true) {
+export async function start(open = true, desktop = {}) {
+  let folder = desktop.folder || process.cwd()
   if (mac && process.cwd() === '/') process.chdir(home)
   const nonce = token()
   let locked = false
   const server = await listen(async (req, res) => {
+    if (desktop.secret && req.headers['x-openmodel-app'] !== desktop.secret)
+      return json(res, 403, { error: 'App session required' })
     if (req.headers.host !== new URL(server.url).host)
       return json(res, 403, { error: 'Invalid host' })
     if (req.url === '/' && req.method === 'GET') {
@@ -107,6 +111,10 @@ export async function start(open = true) {
       return json(res, 403, { error: 'Forbidden' })
     const b = await bodyOf(req, 16384)
     const c = settings(b)
+    if (req.url === '/folder' && desktop.pickFolder) {
+      folder = (await desktop.pickFolder(folder)) || folder
+      return json(res, 200, { folder })
+    }
     if (req.url === '/state')
       return json(res, 200, {
         endpoint: c.endpoint,
@@ -116,7 +124,8 @@ export async function start(open = true) {
         switches: statuses(),
         profiles: Object.keys(read().profiles || {}),
         clients: clients.filter((x) => binary(x)),
-        folder: process.cwd(),
+        folder,
+        canPickFolder: !!desktop.pickFolder,
       })
     if (req.url === '/models') return json(res, 200, { ids: await models(c) })
     if (req.url === '/test') return json(res, 200, { model: await check(c) })
@@ -138,13 +147,13 @@ export async function start(open = true) {
         if (req.url === '/launch' && !clients.includes(b.client)) throw Error('Invalid agent')
         save(c)
         reroute(c)
-        if (req.url === '/launch') await terminal(b.client)
+        if (req.url === '/launch') await terminal(b.client, desktop.cli, folder)
         return json(res, 200, { model: c.model })
       }
       if (req.url === '/quit') {
         shutdown()
         json(res, 200, {})
-        setTimeout(server.close, 100)
+        setTimeout(desktop.quit || server.close, 100)
         return
       }
       json(res, 404, { error: 'Unknown command' })
@@ -152,6 +161,7 @@ export async function start(open = true) {
       locked = false
     }
   })
+  if (desktop.secret) return { ...server, busy: () => locked }
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'])
     process.once(sig, () => {
       shutdown()

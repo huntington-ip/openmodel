@@ -3,10 +3,28 @@ import path from 'node:path'
 import os from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
+import tls from 'node:tls'
 import { spawn, spawnSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { adapt } from './translate.mjs'
+
+// Trust the computer's own certificate store (macOS Keychain, Windows store) as well as Node's bundled list,
+// so HTTPS endpoints signed by a private CA the machine already trusts (an office CA) work like they do in a browser.
+try {
+  if (tls.getCACertificates && tls.setDefaultCACertificates)
+    tls.setDefaultCACertificates([
+      ...new Set([...tls.getCACertificates('default'), ...tls.getCACertificates('system')]),
+    ])
+} catch {}
+const certErrors = new Set([
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'CERT_HAS_EXPIRED',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+])
 
 export const home = os.homedir(),
   win = process.platform === 'win32'
@@ -79,7 +97,13 @@ export async function upstream(c, route, body, signal) {
       signal: signal || AbortSignal.timeout(body ? 300000 : 12000),
     })
   } catch (e) {
-    throw Error('Cannot reach ' + c.endpoint + ' (' + (e.cause?.code || e.message) + ')')
+    const code = e.cause?.code || e.message
+    if (certErrors.has(code))
+      throw Error(
+        'Cannot reach ' + c.endpoint + ': its HTTPS certificate is not trusted on this computer (' + code +
+          '). Install and trust the certificate authority that signed it, then try again.',
+      )
+    throw Error('Cannot reach ' + c.endpoint + ' (' + code + ')')
   }
 }
 export async function models(c) {

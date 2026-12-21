@@ -194,3 +194,29 @@ test('the built-in office certificate applies only to office HTTPS hosts', async
     '36ED67BBACC01D0C6D929D3741C4411DD1D54FE9A48AAA54408E9C0CC11C24D4',
   )
 })
+
+test('an override left on by a closed OpenModel is restored', async () => {
+  const { dir } = await import('./core.mjs')
+  const { recoverStale } = await import('./switches.mjs')
+  const file = path.join(dir, 'stale-settings.json')
+  const saved = path.join(dir, 'switch-claude-code.json')
+  const put = (owner) => {
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(file, 'changed')
+    fs.writeFileSync(
+      saved,
+      JSON.stringify({ file, original: 'before', changed: 'changed', existed: true, owner }),
+    )
+  }
+  put(99999999)
+  recoverStale()
+  assert.equal(fs.readFileSync(file, 'utf8'), 'before')
+  assert.equal(fs.existsSync(saved), false)
+  const { spawn } = await import('node:child_process')
+  const other = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'])
+  put(other.pid)
+  recoverStale()
+  assert.equal(fs.readFileSync(file, 'utf8'), 'changed')
+  other.kill()
+  fs.rmSync(saved)
+})

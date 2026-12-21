@@ -132,7 +132,7 @@ function switches(data){
   el.className='switch'
   el.innerHTML='<b></b><span></span><button role="switch"></button>'
   el.querySelector('b').textContent=title
-  el.querySelector('span').textContent=s.pending?'Restore needed':s.on?s.model:s.installed?'Default':'Not found'
+  el.querySelector('span').textContent=s.pending?'In use elsewhere':s.on?s.model:s.installed?'Default':'Not found'
   const btn=el.querySelector('button')
   btn.setAttribute('aria-checked',String(s.on))
   btn.setAttribute('aria-label',title+' override')
@@ -140,18 +140,17 @@ function switches(data){
   btn.onclick=async()=>{
     const c=values()
     if(!s.on&&(!c.endpoint||!c.model))return state('Choose a model first.',true)
-    if(s.pending)return state('Close other launchers and run openmodel restore.',true)
     const params={...c,name,on:!s.on}
     btn.disabled=true
     try{
      let result=await api('switch',params)
      if(result.confirm){
-       if(!confirm('Restart '+result.confirm+' to switch models? Save any open work first.'))return
+       if(!confirm('Restart '+result.confirm+' to switch models? Anything it is running will stop. Save any open work first.'))return
        result=await api('switch',{...params,restart:true})
      }
      switches(result.switches)
      state(title+(s.on?' restored.':' connected.')+(name==='claude-code'?' Start a new Claude Code session.':''))
-    }catch(e){state(e.message,true)}finally{btn.disabled=false}
+    }catch(e){state(e.message,true);$('status').scrollIntoView({block:'center'})}finally{btn.disabled=false}
   }
   $('switches').append(el)
  }

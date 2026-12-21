@@ -155,9 +155,11 @@ export function appExecutable(name) {
       "' } | Select-Object -First 1 -ExpandProperty AppID"
     const result = spawnSync('powershell.exe', ['-NoProfile', '-Command', script], {
       encoding: 'utf8',
-      timeout: 4000,
+      timeout: 20000,
     })
     const appId = result.stdout?.trim()
+    // A slow or failed lookup is not the same as a missing app, so look again next time.
+    if (result.error || result.status !== 0) return null
     storeIds.set(
       app,
       appId && /^[a-zA-Z0-9._-]+![a-zA-Z0-9._-]+$/.test(appId)
@@ -186,20 +188,30 @@ export function deactivate(name) {
   active.get(name)?.proxy.close()
   active.delete(name)
 }
+// A restarted computer can hand the old process id to another program, so check what it belongs to.
+function owned(name) {
+  const pid = object(record(name)).owner
+  if (!pid || pid === process.pid) return false
+  const r = win
+    ? spawnSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'], { encoding: 'utf8' })
+    : spawnSync('ps', ['-p', String(pid), '-o', 'args='], { encoding: 'utf8' })
+  return /openmodel|electron|node|bun/i.test(r.stdout || '')
+}
 export function recover() {
   for (const name of names) {
-    const pid = object(record(name)).owner
-    if (pid && pid !== process.pid) {
-      let alive = true
-      try {
-        process.kill(pid, 0)
-      } catch {
-        alive = false
-      }
-      if (alive)
-        throw Error('Another OpenModel window is managing ' + name + '. Switch it off there first.')
-    }
+    if (owned(name))
+      throw Error('Another OpenModel window is managing ' + name + '. Switch it off there first.')
     deactivate(name)
+  }
+}
+// Put back settings left behind when OpenModel was closed without switching off.
+export function recoverStale() {
+  for (const name of names) {
+    try {
+      if (!active.has(name) && fs.existsSync(record(name)) && !owned(name)) undo(name)
+    } catch (e) {
+      console.error('Could not restore ' + name + ': ' + e.message)
+    }
   }
 }
 export function shutdown() {
@@ -227,39 +239,68 @@ export async function activate(name, c, base = root) {
     throw e
   }
 }
+// Main processes of a Windows desktop app. The Claude Code CLI is also called claude.exe, so Claude Desktop is
+// recognised by its Electron resources or its Store package folder; helper processes carry --type=.
+function winMain(app, action) {
+  const script =
+    'Get-CimInstance Win32_Process -Filter "Name=\'' +
+    app +
+    '.exe\'" | Where-Object { $_.CommandLine -notmatch \' --type=\'' +
+    (app === 'Claude'
+      ? " -and $_.ExecutablePath -and ($_.ExecutablePath -match '\\\\WindowsApps\\\\' -or (Test-Path -LiteralPath (Join-Path (Split-Path $_.ExecutablePath) 'resources\\app.asar')))"
+      : '') +
+    ' } | ForEach-Object { ' +
+    (action || '$_.ProcessId') +
+    ' }' +
+    (action ? '; exit 0' : '')
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', script], {
+    encoding: 'utf8',
+    timeout: 20000,
+  })
+  if (r.error || r.status !== 0) throw Error('Could not check whether ' + app + ' is running.')
+  return r.stdout.trim()
+}
 function running(app) {
-  if (win)
-    return spawnSync('tasklist', ['/FI', 'IMAGENAME eq ' + app + '.exe'], { encoding: 'utf8' })
-      .stdout?.toLowerCase()
-      .includes(app.toLowerCase() + '.exe')
+  if (win) return winMain(app) !== ''
   return spawnSync('/usr/bin/pgrep', ['-x', app]).status === 0
+}
+async function exited(app, ms) {
+  const end = Date.now() + ms
+  while (running(app)) {
+    if (Date.now() > end) return false
+    await new Promise((ok) => setTimeout(ok, 250))
+  }
+  return true
+}
+// Closing the window only hides these apps in the Windows system tray, so after a normal close the
+// remaining app is ended. The user has already confirmed the restart.
+async function quit(app) {
+  if (!win) {
+    spawnSync('/usr/bin/osascript', ['-e', 'tell application "' + app + '" to quit'], {
+      timeout: 15000,
+    })
+    return exited(app, 15000)
+  }
+  winMain(app, '[void](Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).CloseMainWindow()')
+  if (await exited(app, 3000)) return true
+  winMain(app, 'taskkill.exe /PID $_.ProcessId /T /F 2>&1 | Out-Null')
+  return exited(app, 10000)
 }
 export async function toggle(name, on, c, restart = false) {
   const desktop = name === 'chatgpt' || name === 'claude-desktop'
   const app = name === 'chatgpt' ? 'ChatGPT' : 'Claude'
   const exe = desktop && appExecutable(name)
   if (!names.includes(name)) throw Error('Unknown switch')
-  if (!active.has(name) && fs.existsSync(record(name)))
-    throw Error('Use the owning launcher or run openmodel restore.')
+  if (!active.has(name) && fs.existsSync(record(name))) {
+    recoverStale()
+    if (fs.existsSync(record(name)))
+      throw Error('Another OpenModel window is using this override. Switch it off there first.')
+  }
   if (desktop && !exe && on) throw Error(app + ' is not installed.')
   const wasRunning = desktop && running(app)
   if (wasRunning && restart !== true) return { confirm: app }
-  if (wasRunning) {
-    if (win)
-      spawnSync('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        'Get-Process ' +
-          app +
-          ' | Where-Object MainWindowHandle | ForEach-Object { $_.CloseMainWindow() }',
-      ])
-    else
-      spawnSync('/usr/bin/osascript', ['-e', 'tell application "' + app + '" to quit'], {
-        timeout: 15000,
-      })
-    for (let i = 0; i < 60 && running(app); i++) await new Promise((ok) => setTimeout(ok, 250))
-    if (running(app)) throw Error('Quit ' + app + ' first. Your settings have not changed.')
-  }
+  if (wasRunning && !(await quit(app)))
+    throw Error('Quit ' + app + ' first. Your settings have not changed.')
   if (on) await activate(name, c)
   else deactivate(name)
   if (exe && (on || wasRunning)) {
@@ -316,7 +357,11 @@ export async function desktop(name, c) {
   }
   let missed = 0
   const timer = setInterval(() => {
-    if (running(app)) missed = 0
+    let open = true
+    try {
+      open = running(app)
+    } catch {}
+    if (open) missed = 0
     else if (++missed >= 5) stop()
   }, 2000)
   process.once('SIGINT', stop)

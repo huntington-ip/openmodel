@@ -1,6 +1,6 @@
 & {
     $ErrorActionPreference = 'Stop'
-    $version = '0.2.0'
+    $version = '0.2.1'
     $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     $arch = switch ($cpu) {
         'ARM64' { 'arm64' }
@@ -11,8 +11,8 @@
     try {
         $name = "OpenModel-$version-win-$arch.exe"
         $expected = @{
-            'x64' = 'f9c68fe4346f891b43331875cd56a500b1246c24a861dda8783d336ec9a4b619'
-            'arm64' = '2120d5a7bc1e5b9f828c7e2abdfcb116beb2582df2bc13e4b6f36ed5690cc458'
+            'x64' = 'd3d619cb502bb63f9c015fa4c8dd63c8be31928537b97e86a0e6420db434f234'
+            'arm64' = '6b62b6bbcae77b9d468a31ab4e4a7589f1907a9ed351f1c72d484f6a10cba4d4'
         }
         $exe = Join-Path $tmp.FullName $name
         $url = "https://github.com/huntington-ip/openmodel/releases/download/v$version/$name"

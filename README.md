@@ -67,7 +67,7 @@ The launcher sets CLI overrides for the child process. `--default` uses the clie
 
 OpenModel asks before restarting a running desktop app. Save open work first. Leave OpenModel running, including after closing the browser tab. Switch off to restore the previous configuration. **Quit launcher** restores settings and stops the local bridges. Restart any remaining clients afterward. New requests through enabled bridges follow changes made with **Save & apply**. A running client may cache its display label or context settings until restarted. An already launched terminal keeps its selected model.
 
-You can also quit the target app and run `openmodel launch chatgpt` or `openmodel launch claude-desktop`. The CLI watches the desktop app and restores settings on exit. If OpenModel exits unexpectedly, close the affected app, then run `openmodel restore`. Backups are private files in the OpenModel config directory. Keep them until restoration succeeds.
+You can also quit the target app and run `openmodel launch chatgpt` or `openmodel launch claude-desktop`. The CLI watches the desktop app and restores settings on exit. If OpenModel exits unexpectedly, open it again to restore your settings, or close the affected app and run `openmodel restore`. Backups are private files in the OpenModel config directory. Keep them until restoration succeeds.
 
 Desktop integration requires a compatible installed client. The launcher and terminal workflows target macOS, Windows and Linux. Desktop profiles have been exercised on macOS. Windows desktop detection is experimental. Linux has no official desktop integration here. OPENMODEL_CHATGPT_PATH and OPENMODEL_CLAUDE_PATH can specify executable locations.
 

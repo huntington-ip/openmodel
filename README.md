@@ -8,18 +8,18 @@ Install the agents you want to use. OpenModel detects their executables on your 
 
 ### Install with one command
 
-Sign in to the GitHub CLI with `gh auth login` using an account with repository access. These commands run the versioned installer for your platform and check the package against the release SHA-256 checksums.
+The installer selects your processor architecture and verifies the downloaded package against a SHA-256 digest embedded in the script. No GitHub sign-in is needed.
 
 **macOS or Linux**
 
 ```sh
-gh release download v0.2.0 -R huntington-ip/openmodel -p install.sh -O - | bash
+curl -fsSL https://raw.githubusercontent.com/huntington-ip/openmodel/main/install.sh | bash
 ```
 
 **Windows PowerShell**
 
 ```powershell
-gh release download v0.2.0 -R huntington-ip/openmodel -p install.ps1 -O - | Out-String | Invoke-Expression
+irm https://raw.githubusercontent.com/huntington-ip/openmodel/main/install.ps1 | iex
 ```
 
 ### Manual installation

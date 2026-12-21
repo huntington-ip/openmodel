@@ -33,8 +33,16 @@ cleanup() {
 }
 trap cleanup EXIT
 cd "$tmp"
-gh release download "v$version" -R huntington-ip/openmodel -p "$file" -p SHA256SUMS
-awk -v name="$file" '$2 == name { print $1 "  " name }' SHA256SUMS > selected.sha256
+case "$file" in
+  OpenModel-0.2.0-mac-arm64.dmg) expected=e9f6aee6787c3bd752a458b7761a2b8926822346dd159ef3643df28eb7e93ea6 ;;
+  OpenModel-0.2.0-mac-x64.dmg) expected=29fe57a418ff5898cca827e76d9740b5884318a3c20b2cb055dcb553410e9875 ;;
+  OpenModel-0.2.0-linux-arm64.AppImage) expected=ef97b13052324faccbc33b3b8c9f295e8a90ef832d91961fbc0bacffeb2426d5 ;;
+  OpenModel-0.2.0-linux-x86_64.AppImage) expected=1b7fdea6f86f1b07eb7616fde2e04638c2256ee09da84e228509e9551c003fdb ;;
+  *) echo "Unknown package $file" >&2; exit 1 ;;
+esac
+curl -qfsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$file" \
+  "https://github.com/huntington-ip/openmodel/releases/download/v$version/$file"
+printf '%s  %s\n' "$expected" "$file" > selected.sha256
 mkdir -p "$(dirname "$dest")"
 if [[ "$file" == *.dmg ]]; then
   shasum -a 256 -c selected.sha256

@@ -9,17 +9,18 @@
     }
     $tmp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
     try {
-        $pattern = "OpenModel-$version-*-$arch.exe"
-        gh release download "v$version" -R huntington-ip/openmodel -p $pattern -p SHA256SUMS -D $tmp.FullName
-        if ($LASTEXITCODE -ne 0) { throw 'Download failed. Check gh auth status and repository access.' }
-        $files = @(Get-ChildItem -Path $tmp.FullName -Filter $pattern)
-        if ($files.Count -ne 1) { throw 'Expected one Windows installer.' }
-        $exe = $files[0]
-        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe.FullName).Hash
-        if ((Get-Content (Join-Path $tmp.FullName 'SHA256SUMS')) -notcontains "$hash  $($exe.Name)") {
+        $name = "OpenModel-$version-win-$arch.exe"
+        $expected = @{
+            'x64' = 'f9c68fe4346f891b43331875cd56a500b1246c24a861dda8783d336ec9a4b619'
+            'arm64' = '2120d5a7bc1e5b9f828c7e2abdfcb116beb2582df2bc13e4b6f36ed5690cc458'
+        }
+        $exe = Join-Path $tmp.FullName $name
+        $url = "https://github.com/huntington-ip/openmodel/releases/download/v$version/$name"
+        Invoke-RestMethod -Uri $url -OutFile $exe
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash -ne $expected[$arch]) {
             throw 'Installer checksum mismatch.'
         }
-        $process = Start-Process -FilePath $exe.FullName -ArgumentList '/S' -PassThru -Wait
+        $process = Start-Process -FilePath $exe -ArgumentList '/S' -PassThru -Wait
         if ($process.ExitCode -ne 0) { throw "Installation failed with exit code $($process.ExitCode)." }
         Write-Output "Installed OpenModel $version. Open it from the Start menu."
     } finally {

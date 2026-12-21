@@ -155,9 +155,11 @@ export function appExecutable(name) {
       "' } | Select-Object -First 1 -ExpandProperty AppID"
     const result = spawnSync('powershell.exe', ['-NoProfile', '-Command', script], {
       encoding: 'utf8',
-      timeout: 4000,
+      timeout: 20000,
     })
     const appId = result.stdout?.trim()
+    // A slow or failed lookup is not the same as a missing app, so look again next time.
+    if (result.error || result.status !== 0) return null
     storeIds.set(
       app,
       appId && /^[a-zA-Z0-9._-]+![a-zA-Z0-9._-]+$/.test(appId)
@@ -186,20 +188,30 @@ export function deactivate(name) {
   active.get(name)?.proxy.close()
   active.delete(name)
 }
+// A restarted computer can hand the old process id to another program, so check what it belongs to.
+function owned(name) {
+  const pid = object(record(name)).owner
+  if (!pid || pid === process.pid) return false
+  const r = win
+    ? spawnSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'], { encoding: 'utf8' })
+    : spawnSync('ps', ['-p', String(pid), '-o', 'comm='], { encoding: 'utf8' })
+  return /openmodel|electron|node|bun/i.test(r.stdout || '')
+}
 export function recover() {
   for (const name of names) {
-    const pid = object(record(name)).owner
-    if (pid && pid !== process.pid) {
-      let alive = true
-      try {
-        process.kill(pid, 0)
-      } catch {
-        alive = false
-      }
-      if (alive)
-        throw Error('Another OpenModel window is managing ' + name + '. Switch it off there first.')
-    }
+    if (owned(name))
+      throw Error('Another OpenModel window is managing ' + name + '. Switch it off there first.')
     deactivate(name)
+  }
+}
+// Put back settings left behind when OpenModel was closed without switching off.
+export function recoverStale() {
+  for (const name of names) {
+    try {
+      if (!active.has(name) && fs.existsSync(record(name)) && !owned(name)) undo(name)
+    } catch (e) {
+      console.error('Could not restore ' + name + ': ' + e.message)
+    }
   }
 }
 export function shutdown() {
@@ -279,8 +291,11 @@ export async function toggle(name, on, c, restart = false) {
   const app = name === 'chatgpt' ? 'ChatGPT' : 'Claude'
   const exe = desktop && appExecutable(name)
   if (!names.includes(name)) throw Error('Unknown switch')
-  if (!active.has(name) && fs.existsSync(record(name)))
-    throw Error('Use the owning launcher or run openmodel restore.')
+  if (!active.has(name) && fs.existsSync(record(name))) {
+    recoverStale()
+    if (fs.existsSync(record(name)))
+      throw Error('Another OpenModel window is using this override. Switch it off there first.')
+  }
   if (desktop && !exe && on) throw Error(app + ' is not installed.')
   const wasRunning = desktop && running(app)
   if (wasRunning && restart !== true) return { confirm: app }

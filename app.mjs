@@ -1,4 +1,4 @@
-import { toggle, statuses, shutdown, reroute } from './switches.mjs'
+import { toggle, statuses, shutdown, reroute, recoverStale } from './switches.mjs'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -85,6 +85,7 @@ async function terminal(name, cli, cwd) {
 export async function start(open = true, desktop = {}) {
   let folder = desktop.folder || process.cwd()
   if (mac && process.cwd() === '/') process.chdir(home)
+  recoverStale()
   const nonce = token()
   let locked = false
   const server = await listen(async (req, res) => {

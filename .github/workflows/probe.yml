@@ -10,10 +10,13 @@ jobs:
       fail-fast: false
       matrix:
         kind: [exe, msix]
+        code: [old, new]
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -31,4 +34,5 @@ jobs:
           Get-ChildItem $env:LOCALAPPDATA -Filter '*laude*' | Select-Object Name
       - name: Probe
         shell: pwsh
-        run: node probe.mjs
+        run: |
+          if ('${{ matrix.code }}' -eq 'old') { git worktree add old v0.2.1; node probe.mjs old } else { node --test; node probe.mjs . }

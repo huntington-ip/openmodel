@@ -132,7 +132,7 @@ function switches(data){
   el.className='switch'
   el.innerHTML='<b></b><span></span><button role="switch"></button>'
   el.querySelector('b').textContent=title
-  el.querySelector('span').textContent=s.pending?'Restore needed':s.on?s.model:s.installed?'Default':'Not found'
+  el.querySelector('span').textContent=s.pending?'In use elsewhere':s.on?s.model:s.installed?'Default':'Not found'
   const btn=el.querySelector('button')
   btn.setAttribute('aria-checked',String(s.on))
   btn.setAttribute('aria-label',title+' override')
@@ -140,7 +140,6 @@ function switches(data){
   btn.onclick=async()=>{
     const c=values()
     if(!s.on&&(!c.endpoint||!c.model))return state('Choose a model first.',true)
-    if(s.pending)return state('Close other launchers and run openmodel restore.',true)
     const params={...c,name,on:!s.on}
     btn.disabled=true
     try{
